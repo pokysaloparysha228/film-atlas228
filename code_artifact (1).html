@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>По следам популярных фильмов — Интерактивный туристический атлас</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+          colors: {
+            hpEmerald: '#065f46',
+            hpBurgundy: '#881337',
+            jpTeal: '#0f766e',
+            jpGreen: '#15803d',
+            jmAmber: '#b45309',
+            jmTerracotta: '#c2410c',
+            smBlue: '#1d4ed8',
+            smCrimson: '#be123c',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Плавная прокрутка и базовые стили */
+    html {
+      scroll-behavior: smooth;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .font-editorial {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Анимация пульсации маркеров на картах */
+    @keyframes markerPulse {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.75;
+      }
+      70% {
+        transform: scale(1.75);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.75);
+        opacity: 0;
+      }
+    }
+
+    .marker-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: markerPulse 2.4s infinite;
+    }
+
+    .map-marker {
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .map-marker:hover {
+      transform: scale(1.18);
+    }
+
+    /* Скрытие полосы прокрутки для горизонтальных вкладок на мобильных */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-emerald-900 selection:text-white">
+
+  <!-- Верхняя адаптивная навигационная панель -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Логотип / Название атласа -->
+        <button
+          type="button"
+          onclick="navigateTo('cover')"
+          class="flex items-center gap-2.5 text-left group focus:outline-none"
+        >
+          <span class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm group-hover:bg-emerald-900 transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+          <div class="leading-tight">
+            <span class="block text-sm sm:text-base font-bold tracking-tight text-slate-900">По следам фильмов</span>
+            <span class="hidden sm:block text-[11px] font-medium text-slate-500">Атлас кинотуризма</span>
+          </div>
+        </button>
+
+        <!-- Десктопная навигация -->
+        <nav aria-label="Основная навигация" class="hidden lg:flex items-center gap-1">
+          <button type="button" data-nav="cover" onclick="navigateTo('cover')" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all">
+            Обложка
+          </button>
+          <button type="button" data-nav="world-map" onclick="navigateTo('world-map')" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all">
+            Карта мира
+          </button>
+          <button type="button" data-nav="hp" onclick="navigateTo('hp')" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-800"></span>
+            Гарри Поттер
+          </button>
+          <button type="button" data-nav="jp" onclick="navigateTo('jp')" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
+            Парк Юрского периода
+          </button>
+          <button type="button" data-nav="jm" onclick="navigateTo('jm')" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
+            Джуманджи
+          </button>
+          <button type="button" data-nav="sm" onclick="navigateTo('sm')" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-700"></span>
+            Человек-паук
+          </button>
+          <button type="button" data-nav="conclusions" onclick="navigateTo('conclusions')" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all">
+            Выводы
+          </button>
+        </nav>
+
+        <!-- Быстрые кнопки на планшетах и мобильных + меню -->
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="navigateTo('world-map')"
+            class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition shadow-xs"
+          >
+            Карта
+          </button>
+          <button
+            type="button"
+            onclick="navigateTo('conclusions')"
+            class="hidden sm:inline-flex px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition"
+          >
+            Выводы
+          </button>
+          <button
+            type="button"
+            id="mobileMenuBtn"
+            onclick="toggleMobileMenu()"
+            aria-label="Открыть меню разделов"
+            class="lg:hidden p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Полоса вкладок для удобного переключения на планшетах/мобильных -->
+      <div class="flex lg:hidden items-center gap-1.5 pb-2.5 overflow-x-auto no-scrollbar">
+        <button type="button" data-nav="cover" onclick="navigateTo('cover')" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Обложка</button>
+        <button type="button" data-nav="world-map" onclick="navigateTo('world-map')" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Карта мира</button>
+        <button type="button" data-nav="hp" onclick="navigateTo('hp')" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Гарри Поттер</button>
+        <button type="button" data-nav="jp" onclick="navigateTo('jp')" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Парк Юрского периода</button>
+        <button type="button" data-nav="jm" onclick="navigateTo('jm')" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Джуманджи</button>
+        <button type="button" data-nav="sm" onclick="navigateTo('sm')" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Человек-паук</button>
+        <button type="button" data-nav="conclusions" onclick="navigateTo('conclusions')" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition">Выводы</button>
+      </div>
+    </div>
+
+    <!-- Выпадающее мобильное меню -->
+    <div id="mobileMenu" class="hidden lg:hidden bg-white border-t border-slate-200 px-4 py-3 space-y-1.5 shadow-lg">
+      <button type="button" onclick="navigateTo('cover'); toggleMobileMenu(false);" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-100">1. Обложка атласа</button>
+      <button type="button" onclick="navigateTo('world-map'); toggleMobileMenu(false);" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-100">2. Главная карта мира</button>
+      <button type="button" onclick="navigateTo('hp'); toggleMobileMenu(false);" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-emerald-50 text-emerald-900">3. Гарри Поттер (2001)</button>
+      <button type="button" onclick="navigateTo('jp'); toggleMobileMenu(false);" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-teal-50 text-teal-900">4. Парк Юрского периода (1993)</button>
+      <button type="button" onclick="navigateTo('jm'); toggleMobileMenu(false);" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-amber-50 text-amber-900">5. Джуманджи: Зов джунглей (2017)</button>
+      <button type="button" onclick="navigateTo('sm'); toggleMobileMenu(false);" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-50 text-blue-900">6. Человек-паук: Возвращение (2017)</button>
+      <button type="button" onclick="navigateTo('conclusions'); toggleMobileMenu(false);" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-100">7. Заключительные выводы</button>
+    </div>
+  </header>
+
+  <!-- Основной контент страницы -->
+  <main class="flex-1">
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛ 1: ОБЛОЖКА / ГЛАВНАЯ                               -->
+    <!-- ========================================================= -->
+    <section id="section-cover" class="page-section py-10 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto">
+        <div class="relative rounded-3xl overflow-hidden bg-slate-950 text-white shadow-2xl border border-slate-800">
+          <!-- Декоративные градиентные пятна в цветах 4 фильмов -->
+          <div class="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-emerald-800/35 blur-3xl"></div>
+          <div class="pointer-events-none absolute top-1/2 -right-24 w-80 h-80 rounded-full bg-teal-700/30 blur-3xl"></div>
+          <div class="pointer-events-none absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-amber-700/25 blur-3xl"></div>
+          <div class="pointer-events-none absolute bottom-10 right-1/4 w-72 h-72 rounded-full bg-blue-700/25 blur-3xl"></div>
+
+          <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 p-6 sm:p-10 lg:p-14 items-center">
+            <!-- Левая колонка: заголовок, описание, автор, кнопки -->
+            <div class="lg:col-span-7 space-y-6">
+              <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-emerald-200">
+                <span>Интерактивный географический атлас</span>
+                <span class="text-white/40">•</span>
+                <span>4 культовых фильма</span>
+              </div>
+
+              <h1 class="font-editorial text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.12] tracking-tight text-white">
+                По следам популярных фильмов
+              </h1>
+
+              <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
+                Путешествие по реальным географическим точкам, где оживали истории о магии, доисторических островах, опасных тропических джунглях и супергеройских кварталах мегаполиса. Изучайте карты, сравнивайте маршруты и планируйте собственные кинопутешествия.
+              </p>
+
+              <!-- Карточка автора проекта -->
+              <div class="flex flex-wrap items-center gap-4 pt-1">
+                <div class="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10">
+                  <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-700 to-rose-900 flex items-center justify-center font-bold text-sm">
+                    АВ
+                  </div>
+                  <div>
+                    <div class="text-xs uppercase tracking-wider text-slate-400">Автор проекта</div>
+                    <div class="text-sm sm:text-base font-semibold text-white">Автор исследовательского атласа • Школьный проект по географии и туризму</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Основные кнопки действия -->
+              <div class="flex flex-wrap items-center gap-3.5 pt-2">
+                <button
+                  type="button"
+                  onclick="navigateTo('world-map')"
+                  class="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm sm:text-base shadow-lg shadow-emerald-950/50 transition flex items-center gap-2"
+                >
+                  <span>Открыть карту мира</span>
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onclick="navigateTo('hp')"
+                  class="px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm sm:text-base transition"
+                >
+                  Начать с «Гарри Поттера»
+                </button>
+                <button
+                  type="button"
+                  onclick="navigateTo('conclusions')"
+                  class="px-5 py-3.5 rounded-2xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/30 text-rose-100 font-semibold text-sm sm:text-base transition"
+                >
+                  Выводы исследования
+                </button>
+              </div>
+            </div>
+
+            <!-- Правая колонка: 4 тематические карточки фильмов с цветовой кодировкой -->
+            <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Фильм 1: Гарри Поттер -->
+              <button
+                type="button"
+                onclick="navigateTo('hp')"
+                class="text-left p-5 rounded-2xl bg-emerald-950/75 hover:bg-emerald-900/85 border border-emerald-600/40 hover:border-rose-400/60 transition group flex flex-col justify-between min-h-[168px]"
+              >
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-900/80 text-rose-100 border border-rose-400/30">2001</span>
+                    <span class="w-3 h-3 rounded-full bg-emerald-400 ring-4 ring-emerald-500/20"></span>
+                  </div>
+                  <h2 class="font-editorial text-lg font-bold text-white group-hover:text-emerald-200 transition">Гарри Поттер</h2>
+                  <p class="text-xs text-emerald-100/80 mt-1">Великобритания: Лондон, Шотландия, Оксфорд, Глостершир</p>
+                </div>
+                <div class="mt-4 text-xs font-semibold text-rose-300 flex items-center gap-1">
+                  <span>Изучить маршрут</span>
+                  <span>→</span>
+                </div>
+              </button>
+
+              <!-- Фильм 2: Парк Юрского периода -->
+              <button
+                type="button"
+                onclick="navigateTo('jp')"
+                class="text-left p-5 rounded-2xl bg-teal-950/75 hover:bg-teal-900/85 border border-teal-500/40 hover:border-emerald-300/60 transition group flex flex-col justify-between min-h-[168px]"
+              >
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-900/80 text-emerald-100 border border-emerald-400/30">1993</span>
+                    <span class="w-3 h-3 rounded-full bg-teal-300 ring-4 ring-teal-400/20"></span>
+                  </div>
+                  <h2 class="font-editorial text-lg font-bold text-white group-hover:text-teal-200 transition">Парк Юрского периода</h2>
+                  <p class="text-xs text-teal-100/80 mt-1">США, Гавайи: о. Кауаи, обрывы На-Пали, долины</p>
+                </div>
+                <div class="mt-4 text-xs font-semibold text-teal-200 flex items-center gap-1">
+                  <span>Изучить маршрут</span>
+                  <span>→</span>
+                </div>
+              </button>
+
+              <!-- Фильм 3: Джуманджи -->
+              <button
+                type="button"
+                onclick="navigateTo('jm')"
+                class="text-left p-5 rounded-2xl bg-amber-950/75 hover:bg-amber-900/85 border border-amber-500/40 hover:border-orange-300/60 transition group flex flex-col justify-between min-h-[168px]"
+              >
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-900/80 text-orange-100 border border-orange-400/30">2017</span>
+                    <span class="w-3 h-3 rounded-full bg-amber-400 ring-4 ring-amber-400/20"></span>
+                  </div>
+                  <h2 class="font-editorial text-lg font-bold text-white group-hover:text-amber-200 transition">Джуманджи: Зов джунглей</h2>
+                  <p class="text-xs text-amber-100/80 mt-1">США, Гавайи: о. Оаху, хребет Коолау, джунгли</p>
+                </div>
+                <div class="mt-4 text-xs font-semibold text-orange-300 flex items-center gap-1">
+                  <span>Изучить маршрут</span>
+                  <span>→</span>
+                </div>
+              </button>
+
+              <!-- Фильм 4: Человек-паук -->
+              <button
+                type="button"
+                onclick="navigateTo('sm')"
+                class="text-left p-5 rounded-2xl bg-blue-950/75 hover:bg-blue-900/85 border border-blue-500/40 hover:border-rose-400/60 transition group flex flex-col justify-between min-h-[168px]"
+              >
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-900/80 text-rose-100 border border-rose-400/30">2017</span>
+                    <span class="w-3 h-3 rounded-full bg-blue-400 ring-4 ring-blue-400/20"></span>
+                  </div>
+                  <h2 class="font-editorial text-lg font-bold text-white group-hover:text-blue-200 transition">Человек-паук: Возвращение</h2>
+                  <p class="text-xs text-blue-100/80 mt-1">США: Нью-Йорк — Куинс, Манхэттен, мосты</p>
+                </div>
+                <div class="mt-4 text-xs font-semibold text-rose-300 flex items-center gap-1">
+                  <span>Изучить маршрут</span>
+                  <span>→</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛ 2: ГЛАВНАЯ КАРТА МИРА                              -->
+    <!-- ========================================================= -->
+    <section id="section-world-map" class="page-section py-10 sm:py-14 px-4 sm:px-6 lg:px-8 bg-white border-y border-slate-200">
+      <div class="max-w-7xl mx-auto space-y-6">
+        <!-- Заголовок и быстрые кнопки возврата -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <span class="inline-block text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-2">
+              Страница 2 • Интерактивная карта мира
+            </span>
+            <h2 class="font-editorial text-2xl sm:text-4xl font-bold text-slate-900">
+              Главная карта мест съёмок четырёх фильмов
+            </h2>
+            <p class="text-sm sm:text-base text-slate-600 mt-1">
+              Нажмите на маркер локации или выберите фильм в легенде/фильтре, чтобы увидеть подсказку и перейти в тематический раздел.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onclick="navigateTo('cover')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition">
+              ← На обложку
+            </button>
+            <button type="button" onclick="navigateTo('conclusions')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition">
+              К выводам →
+            </button>
+          </div>
+        </div>
+
+        <!-- Фильтр по фильмам и легенда -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2" id="worldFilterBar">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Фильтр:</span>
+            <button
+              type="button"
+              data-filter="all"
+              onclick="setWorldFilter('all')"
+              class="world-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-xs transition"
+            >
+              Все фильмы (8 точек)
+            </button>
+            <button
+              type="button"
+              data-filter="hp"
+              onclick="setWorldFilter('hp')"
+              class="world-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-emerald-50 text-emerald-900 border border-emerald-300 transition flex items-center gap-1.5"
+            >
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-800"></span>
+              Гарри Поттер
+            </button>
+            <button
+              type="button"
+              data-filter="jp"
+              onclick="setWorldFilter('jp')"
+              class="world-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-teal-50 text-teal-900 border border-teal-300 transition flex items-center gap-1.5"
+            >
+              <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
+              Парк Юрского периода
+            </button>
+            <button
+              type="button"
+              data-filter="jm"
+              onclick="setWorldFilter('jm')"
+              class="world-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 transition flex items-center gap-1.5"
+            >
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
+              Джуманджи
+            </button>
+            <button
+              type="button"
+              data-filter="sm"
+              onclick="setWorldFilter('sm')"
+              class="world-filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-blue-50 text-blue-900 border border-blue-300 transition flex items-center gap-1.5"
+            >
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-700"></span>
+              Человек-паук
+            </button>
+          </div>
+
+          <div class="text-xs text-slate-500">
+            Условные обозначения: цвет маркера соответствует фильму; кольцо показывает активную точку.
+          </div>
+        </div>
+
+        <!-- Сетка: Карта мира + Информационная панель выбранной точки и легенда -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Интерактивная SVG-карта мира -->
+          <div class="lg:col-span-8 bg-sky-50/80 border border-slate-200 rounded-3xl p-3 sm:p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-2 px-1">
+              <span class="text-xs sm:text-sm font-bold text-slate-800">Карта мира: ключевые регионы съёмок</span>
+              <span class="text-[11px] sm:text-xs text-slate-500">Северная Америка • Европа • Тихий океан</span>
+            </div>
+
+            <div class="relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-gradient-to-b from-sky-100 to-blue-100/70 border border-sky-200/80">
+              <svg id="worldMapSvg" viewBox="0 0 1000 540" class="w-full h-full select-none" role="img" aria-label="Интерактивная карта мира с местами съёмок фильмов">
+                <!-- Сетка параллелей и меридианов -->
+                <g stroke="#bae6fd" stroke-width="1" stroke-dasharray="4 4">
+                  <line x1="0" y1="135" x2="1000" y2="135" />
+                  <line x1="0" y1="270" x2="1000" y2="270" />
+                  <line x1="0" y1="405" x2="1000" y2="405" />
+                  <line x1="250" y1="0" x2="250" y2="540" />
+                  <line x1="500" y1="0" x2="500" y2="540" />
+                  <line x1="750" y1="0" x2="750" y2="540" />
+                </g>
+
+                <!-- Экватор -->
+                <line x1="0" y1="295" x2="1000" y2="295" stroke="#7dd3fc" stroke-width="1.5" />
+                <text x="14" y="290" font-size="11" fill="#0369a1" font-weight="600">Экватор</text>
+
+                <!-- Схематичные материки и крупные острова -->
+                <!-- Северная Америка -->
+                <path
+                  d="M 85 75 L 255 62 L 325 105 L 305 165 L 265 205 L 295 255 L 245 275 L 205 235 L 155 190 L 105 155 Z"
+                  fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
+                />
+                <text x="165" y="135" font-size="14" font-weight="700" fill="#475569">Северная Америка</text>
+
+                <!-- Гавайский архипелаг (увеличенный выносной блок в Тихом океане) -->
+                <g id="hawaiiInset">
+                  <rect x="35" y="335" width="165" height="118" rx="14" fill="#ffffff" fill-opacity="0.88" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="4 3" />
+                  <text x="48" y="354" font-size="11" font-weight="700" fill="#0f766e">Гавайские острова (США)</text>
+                  <!-- Остров Кауаи (западнее) -->
+                  <ellipse cx="76" cy="388" rx="14" ry="10" fill="#99f6e4" stroke="#0f766e" stroke-width="1.5" />
+                  <text x="54" y="409" font-size="10" font-weight="600" fill="#134e4a">о. Кауаи</text>
+                  <!-- Остров Оаху (восточнее) -->
+                  <ellipse cx="142" cy="405" rx="17" ry="11" fill="#fde68a" stroke="#b45309" stroke-width="1.5" />
+                  <text x="122" y="427" font-size="10" font-weight="600" fill="#78350f">о. Оаху</text>
+                  <text x="48" y="444" font-size="9.5" fill="#64748b">Тихий океан (выносной блок)</text>
+                </g>
+
+                <!-- Указатель к Гавайям на основной карте -->
+                <circle cx="112" cy="268" r="5" fill="#0f766e" opacity="0.6" />
+                <path d="M 112 268 L 112 335" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="3 3" />
+
+                <!-- Южная Америка -->
+                <path
+                  d="M 275 295 L 345 305 L 385 355 L 355 445 L 305 505 L 285 495 L 295 415 L 265 350 Z"
+                  fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
+                />
+                <text x="284" y="375" font-size="13" font-weight="700" fill="#475569">Южная Америка</text>
+
+                <!-- Гренландия -->
+                <path
+                  d="M 355 42 L 455 35 L 435 95 L 375 95 Z"
+                  fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
+                />
+
+                <!-- Великобритания (отчётливо выделена для «Гарри Поттера») -->
+                <g id="ukRegion">
+                  <path
+                    d="M 458 118 L 478 108 L 488 128 L 496 155 L 475 168 L 455 152 Z"
+                    fill="#d1fae5" stroke="#065f46" stroke-width="2"
+                  />
+                  <text x="445" y="100" font-size="12" font-weight="800" fill="#064e3b">Великобритания</text>
+                </g>
+
+                <!-- Европа -->
+                <path
+                  d="M 498 112 L 585 95 L 625 135 L 595 195 L 525 205 L 498 172 Z"
+                  fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
+                />
+                <text x="525" y="155" font-size="14" font-weight="700" fill="#475569">Европа</text>
+
+                <!-- Африка -->
+                <path
+                  d="M 485 225 L 575 225 L 615 285 L 585 395 L 535 425 L 495 345 L 468 285 Z"
+                  fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
+                />
+                <text x="512" y="315" font-size="14" font-weight="700" fill="#475569">Африка</text>
+
+                <!-- Азия -->
+                <path
+                  d="M 615 95 L 845 85 L 915 145 L 875 235 L 775 265 L 675 245 L 615 195 Z"
+                  fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
+                />
+                <text x="715" y="165" font-size="15" font-weight="700" fill="#475569">Азия</text>
+
+                <!-- Австралия -->
+                <path
+                  d="M 785 355 L 885 350 L 905 415 L 845 445 L 785 415 Z"
+                  fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"
+                />
+                <text x="798" y="402" font-size="13" font-weight="700" fill="#475569">Австралия</text>
+
+                <!-- Слой интерактивных маркеров (заполняется скриптом) -->
+                <g id="worldMarkersLayer"></g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Правая колонка: карточка выбранной точки + легенда фильмов -->
+          <div class="lg:col-span-4 space-y-4">
+            <!-- Динамическая карточка выбранного маркера -->
+            <div id="worldPinCard" class="rounded-3xl border border-slate-200 bg-slate-50 p-5 shadow-xs transition-all">
+              <!-- Заполняется через JS -->
+            </div>
+
+            <!-- Легенда с прямым переходом к разделам фильмов -->
+            <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Легенда атласа (нажмите для перехода)
+              </div>
+
+              <button type="button" onclick="navigateTo('hp')" class="w-full flex items-center justify-between p-3 rounded-2xl bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200 text-left transition">
+                <div class="flex items-center gap-3">
+                  <span class="w-3.5 h-3.5 rounded-full bg-emerald-800 ring-2 ring-rose-800"></span>
+                  <div>
+                    <div class="text-sm font-bold text-emerald-950">Гарри Поттер (2001)</div>
+                    <div class="text-xs text-emerald-800">Лондон, Шотландия, Оксфорд, Глостершир</div>
+                  </div>
+                </div>
+                <span class="text-emerald-900 font-bold">→</span>
+              </button>
+
+              <button type="button" onclick="navigateTo('jp')" class="w-full flex items-center justify-between p-3 rounded-2xl bg-teal-50/80 hover:bg-teal-100/80 border border-teal-200 text-left transition">
+                <div class="flex items-center gap-3">
+                  <span class="w-3.5 h-3.5 rounded-full bg-teal-600 ring-2 ring-emerald-700"></span>
+                  <div>
+                    <div class="text-sm font-bold text-teal-950">Парк Юрского периода (1993)</div>
+                    <div class="text-xs text-teal-800">о. Кауаи, обрывы На-Пали, долины (Гавайи)</div>
+                  </div>
+                </div>
+                <span class="text-teal-900 font-bold">→</span>
+              </button>
+
+              <button type="button" onclick="navigateTo('jm')" class="w-full flex items-center justify-between p-3 rounded-2xl bg-amber-50/80 hover:bg-amber-100/80 border border-amber-200 text-left transition">
+                <div class="flex items-center gap-3">
+                  <span class="w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-orange-700"></span>
+                  <div>
+                    <div class="text-sm font-bold text-amber-950">Джуманджи: Зов джунглей (2017)</div>
+                    <div class="text-xs text-amber-800">о. Оаху, хребет Коолау, тропические леса</div>
+                  </div>
+                </div>
+                <span class="text-amber-900 font-bold">→</span>
+              </button>
+
+              <button type="button" onclick="navigateTo('sm')" class="w-full flex items-center justify-between p-3 rounded-2xl bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200 text-left transition">
+                <div class="flex items-center gap-3">
+                  <span class="w-3.5 h-3.5 rounded-full bg-blue-700 ring-2 ring-rose-700"></span>
+                  <div>
+                    <div class="text-sm font-bold text-blue-950">Человек-паук: Возвращение (2017)</div>
+                    <div class="text-xs text-blue-800">Нью-Йорк: Куинс, Манхэттен, мосты</div>
+                  </div>
+                </div>
+                <span class="text-blue-900 font-bold">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛЫ 3–6: ТЕМАТИЧЕСКИЕ РАЗДЕЛЫ ФИЛЬМОВ                 -->
+    <!-- (Рендерятся динамически на основе единой структуры данных) -->
+    <!-- ========================================================= -->
+    <div id="filmSectionsContainer"></div>
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛ 7: ЗАКЛЮЧИТЕЛЬНЫЕ ВЫВОДЫ                           -->
+    <!-- ========================================================= -->
+    <section id="section-conclusions" class="page-section py-12 sm:py-16 px-4 sm:px-6 lg:px-8 bg-slate-900 text-white">
+      <div class="max-w-7xl mx-auto space-y-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-800 pb-6">
+          <div>
+            <span class="inline-block text-xs font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950 border border-emerald-700/50 px-3 py-1 rounded-full mb-2">
+              Заключительный раздел атласа
+            </span>
+            <h2 class="font-editorial text-3xl sm:text-4xl font-bold text-white">
+              Влияние кино на географию туризма
+            </h2>
+            <p class="text-slate-300 text-sm sm:text-base mt-1.5 max-w-3xl">
+              Обобщение географических и социально-экономических закономерностей кинотуризма на примере четырёх исследованных картин и результатов опроса школьников.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button type="button" onclick="navigateTo('world-map')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold transition">
+              ← На главную карту
+            </button>
+            <button type="button" onclick="navigateTo('cover')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition">
+              На обложку
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 ключевых тезиса-вывода -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="rounded-3xl bg-slate-800/70 border border-slate-700/80 p-6 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-900/90 border border-emerald-600/40 text-emerald-300 flex items-center justify-center font-bold">01</div>
+            <h3 class="text-lg font-bold text-white">Сила популярных франшиз и узнаваемых миров</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Фильмы с ярким художественным миром («Гарри Поттер», «Парк Юрского периода») формируют у зрителей сильную эмоциональную привязанность к локациям ещё до поездки. Реальные замки, виадуки, долины и острова воспринимаются не просто как пейзажи, а как места действия любимых историй.
+            </p>
+          </div>
+
+          <div class="rounded-3xl bg-slate-800/70 border border-slate-700/80 p-6 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-teal-900/90 border border-teal-600/40 text-teal-300 flex items-center justify-center font-bold">02</div>
+            <h3 class="text-lg font-bold text-white">Живописность ландшафта как фактор притяжения</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Высокая природная или архитектурная выразительность территории (вулканические обрывы Кауаи, горные хребты Оаху, шотландские нагорья, исторические улицы и мосты мегаполисов) усиливает туристическую ценность локации и делает маршрут привлекательным даже для тех, кто смотрит на него глазами обычного путешественника.
+            </p>
+          </div>
+
+          <div class="rounded-3xl bg-slate-800/70 border border-slate-700/80 p-6 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-amber-900/90 border border-amber-600/40 text-amber-300 flex items-center justify-center font-bold">03</div>
+            <h3 class="text-lg font-bold text-white">Финансовая и транспортная доступность</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Между желанием увидеть место съёмок и реальной поездкой часто стоит бюджет и логистика. Дальние острова (Гавайи) или зарубежные поездки требуют больших затрат, тогда как городские и региональные маршруты легче спланировать с учётом семейного бюджета и времени.
+            </p>
+          </div>
+
+          <div class="rounded-3xl bg-slate-800/70 border border-slate-700/80 p-6 space-y-3">
+            <div class="w-10 h-10 rounded-2xl bg-blue-900/90 border border-blue-600/40 text-blue-300 flex items-center justify-center font-bold">04</div>
+            <h3 class="text-lg font-bold text-white">Роль интерактивных туристических атласов</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Интерактивные атласы объединяют географию, краеведение и визуальные подсказки в едином удобном формате. Они помогают школьникам и путешественникам заранее соотнести точки на карте, природные особенности и маршруты, превращая интерес к кино в осознанное географическое познание.
+            </p>
+          </div>
+        </div>
+
+        <!-- Быстрый переход к любому фильму из выводов -->
+        <div class="rounded-3xl bg-slate-950/80 border border-slate-800 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="text-sm font-bold text-white">Перейти к конкретному тематическому разделу:</div>
+            <div class="text-xs text-slate-400 mt-0.5">Сравните географию, локации и маршруты каждого фильма</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="navigateTo('hp')" class="px-3.5 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-100 text-xs font-semibold transition">Гарри Поттер</button>
+            <button type="button" onclick="navigateTo('jp')" class="px-3.5 py-2 rounded-xl bg-teal-900 hover:bg-teal-800 text-teal-100 text-xs font-semibold transition">Парк Юрского периода</button>
+            <button type="button" onclick="navigateTo('jm')" class="px-3.5 py-2 rounded-xl bg-amber-900 hover:bg-amber-800 text-amber-100 text-xs font-semibold transition">Джуманджи</button>
+            <button type="button" onclick="navigateTo('sm')" class="px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-blue-100 text-xs font-semibold transition">Человек-паук</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Подвал сайта -->
+  <footer class="bg-white border-t border-slate-200 py-6 px-4 sm:px-6 lg:px-8 text-xs sm:text-sm text-slate-500">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div>
+        <span class="font-semibold text-slate-700">«По следам популярных фильмов»</span> — интерактивный туристический атлас кинотуризма.
+      </div>
+      <div class="flex items-center gap-4">
+        <button type="button" onclick="navigateTo('world-map')" class="hover:text-slate-900 font-medium transition">Главная карта</button>
+        <button type="button" onclick="navigateTo('conclusions')" class="hover:text-slate-900 font-medium transition">Выводы</button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Единая база данных атласа по четырём фильмам.
+     * Каждый фильм имеет уникальную цветовую кодировку (основной и акцентный цвет),
+     * набор локаций с координатами для главной карты мира и региональной карты фильма,
+     * тематические SVG-иллюстрации, географическую характеристику, факты о съёмках,
+     * туристическую привлекательность и экскурсионные маршруты.
+     */
+    const ATLAS_DATA = {
+      hp: {
+        id: 'hp',
+        title: 'Гарри Поттер',
+        year: '2001',
+        regionBadge: 'Великобритания • Лондон, Шотландия, Оксфорд, Глостершир',
+        primaryColor: '#065f46', // глубокий изумрудный
+        accentColor: '#881337',  // бордовый
+        badgeClasses: 'bg-emerald-900 text-white',
+        accentBadgeClasses: 'bg-rose-900 text-rose-100',
+        softCardClasses: 'bg-emerald-50/60 border-emerald-200',
+        activeTabClasses: 'bg-emerald-900 text-white shadow-xs',
+        worldMapTitle: 'Великобритания (Лондон, Шотландия, Оксфорд, Глостершир)',
+        worldHint: 'Исторические города, старинные университеты и гористые пейзажи Шотландии (виадук Гленфиннан).',
+        geography:
+          'Великобритания расположена на Британских островах в северо-западной Европе и омывается Атлантическим океаном и Северным морем. Для территории характерны умеренный влажный морской климат, холмистые равнины, старинные культурные центры юга и средней полосы Англии (Лондон, Оксфорд, Глостершир), а также более суровый, пересечённый горно-долинный рельеф Шотландского нагорья (Хайлендс) с озёрами и вересковыми пустошами.',
+        filmingInfo:
+          'Хотя многие ключевые интерьеры создавались в студийных павильонах, значительная часть атмосферы картин основана на реальных архитектурных и природных объектах. Готические залы, монастырские клуатры и старинные залы в Оксфорде и Глостершире передавали дух школы чародейства, столичные улицы и вокзалы — мир обычных людей, а горные железные дороги и долины Шотландии — путь к замку.',
+        attractiveness:
+          'Направления привлекают сочетанием богатой истории, готической архитектуры и выразительных северных пейзажей. Популярность франшизы делает локации узнаваемыми с первого взгляда, однако поездки в Великобританию требуют заблаговременного планирования бюджета, перелётов и правил въезда.',
+        routes: [
+          {
+            name: 'Маршрут «Столица и старинные залы Англии»',
+            details: 'Лондон (вокзал Кингс-Кросс, исторические улицы и мосты) → Оксфорд и графство Глостершир с их средневековыми постройками и галереями.'
+          },
+          {
+            name: 'Маршрут «Шотландское нагорье и виадук Гленфиннан»',
+            details: 'Западное нагорье Шотландии: панорамный виадук Гленфиннан среди холмов и озёр, живописные долины и смотровые точки вдоль железной дороги.'
+          }
+        ],
+        regionMapTitle: 'Карта локаций съёмок: Великобритания',
+        regionMapSubtitle: 'Нажмите на точку на схеме региона, чтобы выделить локацию',
+        regionMapSvg: (activePinId) => `
+          <svg viewBox="0 0 640 380" class="w-full h-full select-none" role="img" aria-label="Карта мест съёмок фильма Гарри Поттер в Великобритании">
+            <rect width="640" height="380" fill="#ecfdf5" />
+            <!-- Море вокруг Британии -->
+            <text x="430" y="75" font-size="13" fill="#047857" opacity="0.55" font-weight="600">Северное море</text>
+            <text x="45" y="230" font-size="13" fill="#047857" opacity="0.55" font-weight="600">Атлантический океан</text>
+            <!-- Контур острова Великобритания -->
+            <path
+              d="M 275 32 L 325 45 L 355 95 L 330 145 L 375 185 L 405 245 L 385 325 L 315 345 L 245 325 L 225 265 L 255 205 L 225 145 L 255 85 Z"
+              fill="#ffffff" stroke="#065f46" stroke-width="2.5"
+            />
+            <!-- Разделительная линия между Шотландией и Англией -->
+            <path d="M 248 165 L 348 152" stroke="#881337" stroke-width="1.5" stroke-dasharray="5 4" />
+            <text x="262" y="102" font-size="13" font-weight="700" fill="#065f46">Шотландия</text>
+            <text x="285" y="215" font-size="13" font-weight="700" fill="#065f46">Англия</text>
+
+            <!-- Точка 1: Виадук Гленфиннан (Шотландия) -->
+            <g class="map-marker" onclick="selectRegionPin('hp', 'hp-glenfinnan')">
+              <circle cx="272" cy="122" r="${activePinId === 'hp-glenfinnan' ? 14 : 10}" fill="#881337" opacity="0.22" />
+              <circle cx="272" cy="122" r="7" fill="#881337" stroke="#ffffff" stroke-width="2" />
+              <text x="155" y="126" font-size="11.5" font-weight="700" fill="#0f172a">Виадук Гленфиннан</text>
+            </g>
+
+            <!-- Точка 2: Глостершир -->
+            <g class="map-marker" onclick="selectRegionPin('hp', 'hp-gloucester')">
+              <circle cx="305" cy="258" r="${activePinId === 'hp-gloucester' ? 14 : 10}" fill="#065f46" opacity="0.22" />
+              <circle cx="305" cy="258" r="7" fill="#065f46" stroke="#ffffff" stroke-width="2" />
+              <text x="195" y="262" font-size="11.5" font-weight="700" fill="#0f172a">Глостершир</text>
+            </g>
+
+            <!-- Точка 3: Оксфорд -->
+            <g class="map-marker" onclick="selectRegionPin('hp', 'hp-oxford')">
+              <circle cx="335" cy="268" r="${activePinId === 'hp-oxford' ? 14 : 10}" fill="#065f46" opacity="0.22" />
+              <circle cx="335" cy="268" r="7" fill="#065f46" stroke="#ffffff" stroke-width="2" />
+              <text x="348" y="272" font-size="11.5" font-weight="700" fill="#0f172a">Оксфорд</text>
+            </g>
+
+            <!-- Точка 4: Лондон -->
+            <g class="map-marker" onclick="selectRegionPin('hp', 'hp-london')">
+              <circle cx="362" cy="288" r="${activePinId === 'hp-london' ? 14 : 10}" fill="#881337" opacity="0.22" />
+              <circle cx="362" cy="288" r="7" fill="#881337" stroke="#ffffff" stroke-width="2" />
+              <text x="376" y="292" font-size="11.5" font-weight="700" fill="#0f172a">Лондон</text>
+            </g>
+          </svg>
+        `,
+        locations: [
+          {
+            id: 'hp-glenfinnan',
+            name: 'Виадук Гленфиннан, Шотландия',
+            caption: 'Арочный железнодорожный виадук среди холмов и долин Шотландского нагорья — символ пути к замку.',
+            note: 'Шотландия • Нагорье Хайлендс',
+            worldX: 462,
+            worldY: 122,
+            artType: 'viaduct'
+          },
+          {
+            id: 'hp-london',
+            name: 'Лондон, Великобритания',
+            caption: 'Столичные вокзалы, мосты и старинные улочки, связывающие повседневную городскую среду с миром кино.',
+            note: 'Англия • Столичный регион',
+            worldX: 476,
+            worldY: 146,
+            artType: 'london'
+          },
+          {
+            id: 'hp-oxford',
+            name: 'Оксфорд, графство Оксфордшир',
+            caption: 'Исторические университетские залы и лестницы с выразительной старинной архитектурой.',
+            note: 'Англия • Юго-Восток',
+            worldX: 469,
+            worldY: 141,
+            artType: 'cloister'
+          },
+          {
+            id: 'hp-gloucester',
+            name: 'Графство Глостершир, Великобритания',
+            caption: 'Старинные соборные своды и каменные галереи с готическими элементами и витражами.',
+            note: 'Англия • Юго-Запад',
+            worldX: 465,
+            worldY: 143,
+            artType: 'cloister'
+          }
+        ]
+      },
+
+      jp: {
+        id: 'jp',
+        title: 'Парк Юрского периода',
+        year: '1993',
+        regionBadge: 'США, Гавайи • Остров Кауаи, обрывы На-Пали, долины',
+        primaryColor: '#0f766e', // бирюзовый
+        accentColor: '#15803d',  // тропический зелёный
+        badgeClasses: 'bg-teal-800 text-white',
+        accentBadgeClasses: 'bg-emerald-800 text-emerald-100',
+        softCardClasses: 'bg-teal-50/60 border-teal-200',
+        activeTabClasses: 'bg-teal-800 text-white shadow-xs',
+        worldMapTitle: 'Гавайские острова, США (остров Кауаи, обрывы На-Пали, долины)',
+        worldHint: 'Вулканические вершины, зелёные долины и отвесные берега На-Пали в Тихом океане.',
+        geography:
+          'Остров Кауаи — один из древнейших и наиболее влажных островов Гавайского архипелага в северной части Тихого океана (штат Гавайи, США). Для него характерен тропический пассатный климат, обильные орографические осадки, глубокие эрозионные долины, густые тропические леса и величественные вулканические обрывы побережья На-Пали, обрывающиеся прямо к океану.',
+        filmingInfo:
+          'Первозданная природа острова Кауаи помогла воссоздать ощущение изолированного мира, где сохранились доисторические ландшафты. Широкие долины, изрезанные склоны и прибрежные утесы стали естественными декорациями для сцен полётов над островом и путешествий по заповеднику.',
+        attractiveness:
+          'Остров Кауаи выделяется исключительной живописностью: контраст бирюзового Тихого океана, изумрудных склонов и отвесных скал производит сильное эстетическое впечатление. В то же время удалённость архипелага и высокая стоимость перелёта и проживания делают поездку более затратной по финансам.',
+        routes: [
+          {
+            name: 'Маршрут «Обрывы На-Пали и смотровые площадки»',
+            details: 'Знакомство с крутыми вулканическими склонами, глубокими ущельями и панорамами побережья Кауаи.'
+          },
+          {
+            name: 'Маршрут «Тропические долины и водопады Кауаи»',
+            details: 'Прогулки по видовым точкам у зелёных долин и лесных массивов с тропической растительностью.'
+          }
+        ],
+        regionMapTitle: 'Карта локаций съёмок: остров Кауаи (Гавайи)',
+        regionMapSubtitle: 'Нажмите на точку на схеме острова Кауаи',
+        regionMapSvg: (activePinId) => `
+          <svg viewBox="0 0 640 380" class="w-full h-full select-none" role="img" aria-label="Карта мест съёмок фильма Парк Юрского периода на острове Кауаи">
+            <rect width="640" height="380" fill="#f0fdfa" />
+            <text x="42" y="52" font-size="14" font-weight="700" fill="#0f766e">Тихий океан • Остров Кауаи</text>
+            <!-- Контур острова Кауаи -->
+            <path
+              d="M 185 135 Q 290 78 415 112 Q 495 155 475 238 Q 415 305 295 292 Q 175 268 155 202 Q 152 162 185 135 Z"
+              fill="#ffffff" stroke="#0f766e" stroke-width="3"
+            />
+            <!-- Внутренние долины и горный центр -->
+            <path d="M 245 165 Q 320 140 385 185 Q 365 235 285 230 Z" fill="#ccfbf1" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4 3" />
+            <text x="278" y="196" font-size="12" font-weight="700" fill="#15803d">Тропические долины</text>
+
+            <!-- Точка: Побережье и обрывы На-Пали (северо-запад) -->
+            <g class="map-marker" onclick="selectRegionPin('jp', 'jp-napali')">
+              <circle cx="215" cy="128" r="${activePinId === 'jp-napali' ? 15 : 11}" fill="#15803d" opacity="0.22" />
+              <circle cx="215" cy="128" r="7.5" fill="#15803d" stroke="#ffffff" stroke-width="2" />
+              <text x="92" y="112" font-size="12" font-weight="700" fill="#0f172a">Обрывы На-Пали</text>
+            </g>
+
+            <!-- Точка: Долины острова Кауаи -->
+            <g class="map-marker" onclick="selectRegionPin('jp', 'jp-valleys')">
+              <circle cx="348" cy="178" r="${activePinId === 'jp-valleys' ? 15 : 11}" fill="#0f766e" opacity="0.22" />
+              <circle cx="348" cy="178" r="7.5" fill="#0f766e" stroke="#ffffff" stroke-width="2" />
+              <text x="365" y="175" font-size="12" font-weight="700" fill="#0f172a">Долины Кауаи</text>
+            </g>
+          </svg>
+        `,
+        locations: [
+          {
+            id: 'jp-napali',
+            name: 'Побережье и обрывы На-Пали, о. Кауаи',
+            caption: 'Крутые рифлёные хребты и обрывы над океаном — один из самых узнаваемых природных символов острова.',
+            note: 'Гавайи • Северо-запад Кауаи',
+            worldX: 76,
+            worldY: 388,
+            artType: 'napali'
+          },
+          {
+            id: 'jp-valleys',
+            name: 'Тропические долины острова Кауаи',
+            caption: 'Просторные зелёные долины и горные склоны, создающие ощущение нетронутого мира.',
+            note: 'Гавайи • Центральная часть Кауаи',
+            worldX: 84,
+            worldY: 393,
+            artType: 'valley'
+          }
+        ]
+      },
+
+      jm: {
+        id: 'jm',
+        title: 'Джуманджи: Зов джунглей',
+        year: '2017',
+        regionBadge: 'США, Гавайи • Остров Оаху, хребет Коолау, тропические леса',
+        primaryColor: '#b45309', // тёплый янтарный
+        accentColor: '#c2410c',  // терракотовый
+        badgeClasses: 'bg-amber-700 text-white',
+        accentBadgeClasses: 'bg-orange-800 text-orange-100',
+        softCardClasses: 'bg-amber-50/60 border-amber-200',
+        activeTabClasses: 'bg-amber-700 text-white shadow-xs',
+        worldMapTitle: 'Гавайские острова, США (остров Оаху, хребет Коолау, тропические леса)',
+        worldHint: 'Горный хребет Коолау, густые тропические леса и долины острова Оаху.',
+        geography:
+          'Остров Оаху входит в состав Гавайского архипелага в центральной части Тихого океана и сочетает выразительный вулканический рельеф с широкими долинами и прибрежными равнинами. Вдоль восточной и северо-восточной части острова тянется крутой горный хребет Коолау, покрытый густой тропической растительностью и влажными лесами.',
+        filmingInfo:
+          'Густые тропические заросли, крутые склоны хребта Коолау и природные ландшафты Оаху помогли изобразить опасный и динамичный мир «игры», где героям приходится преодолевать препятствия в джунглях, перемещаться по пересечённой местности и ориентироваться среди высоких гребней.',
+        attractiveness:
+          'Остров Оаху сочетает эффектные горно-лесные пейзажи и развитую туристическую инфраструктуру, благодаря чему здесь удобно организовывать активные маршруты и экскурсии. При этом дальность перелёта остаётся важным фактором при оценке стоимости поездки.',
+        routes: [
+          {
+            name: 'Маршрут «Хребет Коолау и тропические долины Оаху»',
+            details: 'Обзорные точки у крутых горных склонов, прогулки по лесным тропам и знакомство с природными ландшафтами острова.'
+          },
+          {
+            name: 'Маршрут «Джунгли и побережье Оаху»',
+            details: 'Сочетание маршрута по влажным тропическим лесам и прогулок вдоль живописных берегов острова.'
+          }
+        ],
+        regionMapTitle: 'Карта локаций съёмок: остров Оаху (Гавайи)',
+        regionMapSubtitle: 'Нажмите на точку на схеме острова Оаху',
+        regionMapSvg: (activePinId) => `
+          <svg viewBox="0 0 640 380" class="w-full h-full select-none" role="img" aria-label="Карта мест съёмок фильма Джуманджи: Зов джунглей на острове Оаху">
+            <rect width="640" height="380" fill="#fffbeb" />
+            <text x="42" y="52" font-size="14" font-weight="700" fill="#b45309">Тихий океан • Остров Оаху</text>
+            <!-- Контур острова Оаху -->
+            <path
+              d="M 145 205 Q 175 115 295 92 Q 435 78 495 152 Q 515 225 435 285 Q 285 315 175 265 Z"
+              fill="#ffffff" stroke="#b45309" stroke-width="3"
+            />
+            <!-- Хребет Коолау -->
+            <path d="M 385 108 Q 445 165 425 258" fill="none" stroke="#c2410c" stroke-width="5" stroke-linecap="round" />
+            <text x="438" y="185" font-size="12" font-weight="700" fill="#c2410c">Хребет Коолау</text>
+
+            <!-- Точка: Хребет Коолау -->
+            <g class="map-marker" onclick="selectRegionPin('jm', 'jm-koolau')">
+              <circle cx="415" cy="162" r="${activePinId === 'jm-koolau' ? 15 : 11}" fill="#c2410c" opacity="0.22" />
+              <circle cx="415" cy="162" r="7.5" fill="#c2410c" stroke="#ffffff" stroke-width="2" />
+              <text x="315" y="152" font-size="12" font-weight="700" fill="#0f172a">Хребет Коолау</text>
+            </g>
+
+            <!-- Точка: Тропические леса и долины -->
+            <g class="map-marker" onclick="selectRegionPin('jm', 'jm-forest')">
+              <circle cx="325" cy="195" r="${activePinId === 'jm-forest' ? 15 : 11}" fill="#b45309" opacity="0.22" />
+              <circle cx="325" cy="195" r="7.5" fill="#b45309" stroke="#ffffff" stroke-width="2" />
+              <text x="202" y="199" font-size="12" font-weight="700" fill="#0f172a">Тропические леса</text>
+            </g>
+          </svg>
+        `,
+        locations: [
+          {
+            id: 'jm-koolau',
+            name: 'Горный хребет Коолау, о. Оаху',
+            caption: 'Крутые зелёные гребни и склоны на востоке острова, придающие пейзажу драматичность и масштаб.',
+            note: 'Гавайи • Восточный хребет Оаху',
+            worldX: 142,
+            worldY: 405,
+            artType: 'ridge'
+          },
+          {
+            id: 'jm-forest',
+            name: 'Тропические леса острова Оаху',
+            caption: 'Плотная растительность и влажные лесные участки, ставшие фоном для приключений героев.',
+            note: 'Гавайи • Долины острова Оаху',
+            worldX: 135,
+            worldY: 410,
+            artType: 'jungle'
+          }
+        ]
+      },
+
+      sm: {
+        id: 'sm',
+        title: 'Человек-паук: Возвращение',
+        year: '2017',
+        regionBadge: 'США • Нью-Йорк: Куинс, Манхэттен, мосты и городские кварталы',
+        primaryColor: '#1d4ed8', // кобальтовый синий
+        accentColor: '#be123c',  // рубиновый
+        badgeClasses: 'bg-blue-800 text-white',
+        accentBadgeClasses: 'bg-rose-700 text-rose-100',
+        softCardClasses: 'bg-blue-50/60 border-blue-200',
+        activeTabClasses: 'bg-blue-800 text-white shadow-xs',
+        worldMapTitle: 'Нью-Йорк, США (Куинс, Манхэттен, мосты и городские кварталы)',
+        worldHint: 'Плотная городская застройка, мосты, набережные и жилые кварталы мегаполиса.',
+        geography:
+          'Нью-Йорк расположен на северо-восточном побережье США в устье реки Гудзон при впадении в Атлантический океан. Климат умеренный, с чётко выраженными сезонами. Город состоит из пяти боро, среди которых Манхэттен отличается плотной многоэтажной и высотной застройкой, а Куинс — более спокойными жилыми кварталами и развитой транспортной связью через мосты, тоннели и линии метро.',
+        filmingInfo:
+          'Действие фильма тесно связано с реальной городской тканью Нью-Йорка: жилые улицы Куинса, переходы между районами, мосты и высотные кварталы Манхэттена подчёркивают историю молодого героя, который помогает соседям и взрослеет в большом городе.',
+        attractiveness:
+          'Нью-Йорк привлекает высокой концентрацией узнаваемых городских объектов, мостов, парков и смотровых площадок, а также плотной транспортной сетью для самостоятельных прогулок. При этом пребывание в мегаполисе требует учёта расходов на проживание, питание и городские билеты.',
+        routes: [
+          {
+            name: 'Маршрут «Жилые кварталы Куинса и мосты города»',
+            details: 'Прогулка по кварталам Куинса и видовым точкам у мостов, соединяющих части города.'
+          },
+          {
+            name: 'Маршрут «Манхэттен и панорамы мегаполиса»',
+            details: 'Знакомство с плотной городской застройкой, набережными и ключевыми точками центральной части Нью-Йорка.'
+          }
+        ],
+        regionMapTitle: 'Карта локаций съёмок: Нью-Йорк (США)',
+        regionMapSubtitle: 'Нажмите на точку на схеме районов Нью-Йорка',
+        regionMapSvg: (activePinId) => `
+          <svg viewBox="0 0 640 380" class="w-full h-full select-none" role="img" aria-label="Карта мест съёмок фильма Человек-паук: Возвращение в Нью-Йорке">
+            <rect width="640" height="380" fill="#eff6ff" />
+            <text x="38" y="48" font-size="14" font-weight="700" fill="#1d4ed8">Нью-Йорк • Манхэттен и Куинс</text>
+            <!-- Река Гудзон и Ист-Ривер -->
+            <path d="M 195 65 L 225 325" stroke="#93c5fd" stroke-width="14" fill="none" />
+            <path d="M 275 85 L 335 315" stroke="#93c5fd" stroke-width="12" fill="none" />
+            <text x="125" y="190" font-size="11" fill="#1e40af" font-weight="600">р. Гудзон</text>
+
+            <!-- Манхэттен (вытянутый остров между реками) -->
+            <polygon points="222,82 252,85 282,275 255,285" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.5" />
+            <text x="135" y="135" font-size="12.5" font-weight="700" fill="#1e3a8a">Манхэттен</text>
+
+            <!-- Куинс (восточнее Ист-Ривер) -->
+            <path d="M 332 95 L 545 105 L 555 285 L 348 295 Z" fill="#ffffff" stroke="#be123c" stroke-width="2.5" />
+            <text x="425" y="145" font-size="13" font-weight="700" fill="#9f1239">Куинс</text>
+
+            <!-- Мост через пролив -->
+            <line x1="272" y1="225" x2="345" y2="220" stroke="#be123c" stroke-width="3.5" stroke-dasharray="6 3" />
+
+            <!-- Точка: Манхэттен -->
+            <g class="map-marker" onclick="selectRegionPin('sm', 'sm-manhattan')">
+              <circle cx="250" cy="168" r="${activePinId === 'sm-manhattan' ? 15 : 11}" fill="#1d4ed8" opacity="0.22" />
+              <circle cx="250" cy="168" r="7.5" fill="#1d4ed8" stroke="#ffffff" stroke-width="2" />
+              <text x="132" y="172" font-size="11.5" font-weight="700" fill="#0f172a">Кварталы Манхэттена</text>
+            </g>
+
+            <!-- Точка: Мосты Нью-Йорка -->
+            <g class="map-marker" onclick="selectRegionPin('sm', 'sm-bridges')">
+              <circle cx="308" cy="222" r="${activePinId === 'sm-bridges' ? 15 : 11}" fill="#be123c" opacity="0.22" />
+              <circle cx="308" cy="222" r="7.5" fill="#be123c" stroke="#ffffff" stroke-width="2" />
+              <text x="268" y="252" font-size="11.5" font-weight="700" fill="#0f172a">Мосты города</text>
+            </g>
+
+            <!-- Точка: Куинс -->
+            <g class="map-marker" onclick="selectRegionPin('sm', 'sm-queens')">
+              <circle cx="435" cy="195" r="${activePinId === 'sm-queens' ? 15 : 11}" fill="#be123c" opacity="0.22" />
+              <circle cx="435" cy="195" r="7.5" fill="#be123c" stroke="#ffffff" stroke-width="2" />
+              <text x="452" y="199" font-size="11.5" font-weight="700" fill="#0f172a">Район Куинс</text>
+            </g>
+          </svg>
+        `,
+        locations: [
+          {
+            id: 'sm-queens',
+            name: 'Район Куинс, Нью-Йорк',
+            caption: 'Жилые улицы, кварталы и городская среда родного района главного героя.',
+            note: 'Нью-Йорк • Боро Куинс',
+            worldX: 258,
+            worldY: 162,
+            artType: 'neighborhood'
+          },
+          {
+            id: 'sm-manhattan',
+            name: 'Кварталы Манхэттена, Нью-Йорк',
+            caption: 'Плотная городская застройка, перекрёстки и высотные здания центральной части мегаполиса.',
+            note: 'Нью-Йорк • Боро Манхэттен',
+            worldX: 250,
+            worldY: 158,
+            artType: 'manhattan'
+          },
+          {
+            id: 'sm-bridges',
+            name: 'Мосты и водные переправы Нью-Йорка',
+            caption: 'Крупные городские мосты, соединяющие районы мегаполиса над проливами и реками.',
+            note: 'Нью-Йорк • Городские мосты',
+            worldX: 254,
+            worldY: 166,
+            artType: 'bridge'
+          }
+        ]
+      }
+    };
+
+    /**
+     * Генератор тематических SVG-иллюстраций для карточек локаций внутри разделов фильмов.
+     */
+    function renderLocationArtwork(artType, primaryColor, accentColor) {
+      switch (artType) {
+        case 'viaduct':
+          return `
+            <svg viewBox="0 0 400 220" class="w-full h-44 object-cover" role="img" aria-label="Иллюстрация виадука среди холмов">
+              <defs>
+                <linearGradient id="skyHp1" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#d1fae5" />
+                  <stop offset="100%" stop-color="#a7f3d0" />
+                </linearGradient>
+              </defs>
+              <rect width="400" height="220" fill="url(#skyHp1)" />
+              <!-- Холмы Шотландии -->
+              <path d="M 0 140 Q 95 85 200 135 Q 305 90 400 130 L 400 220 L 0 220 Z" fill="${primaryColor}" opacity="0.85" />
+              <path d="M 0 165 Q 140 125 260 170 Q 340 145 400 172 L 400 220 L 0 220 Z" fill="#064e3b" />
+              <!-- Арочный виадук -->
+              <rect x="30" y="96" width="340" height="14" rx="2" fill="#f8fafc" />
+              <path d="M 55 110 L 55 162 L 85 162 L 85 110 Z M 115 110 L 115 162 L 145 162 L 145 110 Z M 175 110 L 175 162 L 205 162 L 205 110 Z M 235 110 L 235 162 L 265 162 L 265 110 Z M 295 110 L 295 162 L 325 162 L 325 110 Z" fill="#e2e8f0" />
+              <circle cx="100" cy="128" r="15" fill="#064e3b" />
+              <circle cx="160" cy="128" r="15" fill="#064e3b" />
+              <circle cx="220" cy="128" r="15" fill="#064e3b" />
+              <circle cx="280" cy="128" r="15" fill="#064e3b" />
+              <!-- Бордовый акцентный поезд/сигнал -->
+              <rect x="190" y="88" width="46" height="8" rx="3" fill="${accentColor}" />
+            </svg>`;
+        case 'london':
+        case 'cloister':
+          return `
+            <svg viewBox="0 0 400 220" class="w-full h-44 object-cover" role="img" aria-label="Иллюстрация старинной архитектуры Великобритании">
+              <rect width="400" height="220" fill="#ecfdf5" />
+              <rect x="0" y="168" width="400" height="52" fill="#d1fae5" />
+              <!-- Готические арки и башни -->
+              <path d="M 65 175 L 65 78 L 88 52 L 111 78 L 111 175 Z" fill="${primaryColor}" />
+              <path d="M 145 175 L 145 92 Q 185 52 225 92 L 225 175 Z" fill="#064e3b" />
+              <path d="M 162 175 L 162 106 Q 185 80 208 106 L 208 175 Z" fill="#ecfdf5" />
+              <path d="M 260 175 L 260 85 L 285 62 L 310 85 L 310 175 Z" fill="${primaryColor}" />
+              <rect x="45" y="165" width="310" height="10" fill="${accentColor}" opacity="0.85" />
+            </svg>`;
+        case 'napali':
+        case 'valley':
+          return `
+            <svg viewBox="0 0 400 220" class="w-full h-44 object-cover" role="img" aria-label="Иллюстрация обрывов и тропических долин Гавайев">
+              <defs>
+                <linearGradient id="jpGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ccfbf1" />
+                  <stop offset="100%" stop-color="#99f6e4" />
+                </linearGradient>
+              </defs>
+              <rect width="400" height="220" fill="url(#jpGrad)" />
+              <!-- Океан внизу -->
+              <rect x="0" y="155" width="400" height="65" fill="#0d9488" opacity="0.85" />
+              <!-- Рифлёные склоны и обрывы -->
+              <polygon points="25,165 95,55 155,165" fill="${accentColor}" />
+              <polygon points="95,165 175,42 255,165" fill="${primaryColor}" />
+              <polygon points="195,165 285,68 375,165" fill="#115e59" />
+              <path d="M 0 155 Q 100 148 200 156 T 400 155" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.7" />
+            </svg>`;
+        case 'ridge':
+        case 'jungle':
+          return `
+            <svg viewBox="0 0 400 220" class="w-full h-44 object-cover" role="img" aria-label="Иллюстрация тропических джунглей и горного хребта">
+              <rect width="400" height="220" fill="#fef3c7" />
+              <!-- Горный хребет на заднем плане -->
+              <path d="M 60 175 Q 170 48 280 95 Q 345 120 390 175 Z" fill="#d97706" opacity="0.35" />
+              <path d="M 130 175 Q 235 65 345 175 Z" fill="${accentColor}" opacity="0.65" />
+              <!-- Передний план: листья и тропическая зелень -->
+              <rect x="0" y="168" width="400" height="52" fill="${primaryColor}" />
+              <ellipse cx="75" cy="145" rx="48" ry="18" transform="rotate(-25 75 145)" fill="#15803d" />
+              <ellipse cx="145" cy="155" rx="52" ry="18" transform="rotate(20 145 155)" fill="#166534" />
+              <ellipse cx="315" cy="148" rx="50" ry="18" transform="rotate(-18 315 148)" fill="#15803d" />
+            </svg>`;
+        default:
+          return `
+            <svg viewBox="0 0 400 220" class="w-full h-44 object-cover" role="img" aria-label="Иллюстрация городских кварталов и мостов Нью-Йорка">
+              <rect width="400" height="220" fill="#dbeafe" />
+              <rect x="0" y="166" width="400" height="54" fill="#93c5fd" opacity="0.6" />
+              <!-- Силуэты зданий -->
+              <rect x="42" y="88" width="38" height="82" rx="3" fill="${primaryColor}" />
+              <rect x="88" y="54" width="46" height="116" rx="3" fill="#1e3a8a" />
+              <rect x="142" y="76" width="40" height="94" rx="3" fill="${primaryColor}" />
+              <rect x="255" y="96" width="44" height="74" rx="3" fill="#1e40af" />
+              <rect x="308" y="68" width="52" height="102" rx="3" fill="${primaryColor}" />
+              <!-- Мост с рубиновым акцентом -->
+              <path d="M 175 142 Q 235 98 295 142" stroke="${accentColor}" stroke-width="3.5" fill="none" />
+              <line x1="165" y1="145" x2="315" y2="145" stroke="${accentColor}" stroke-width="3" />
+            </svg>`;
+      }
+    }
+
+    // Состояние приложения
+    let currentSection = 'cover';
+    let currentWorldFilter = 'all';
+    let selectedWorldPinId = 'hp-glenfinnan';
+    const selectedRegionPins = {
+      hp: 'hp-glenfinnan',
+      jp: 'jp-napali',
+      jm: 'jm-koolau',
+      sm: 'sm-queens'
+    };
+
+    /**
+     * Рендерит тематические разделы фильмов (страницы 3–6) в контейнер #filmSectionsContainer.
+     */
+    function renderFilmSections() {
+      const container = document.getElementById('filmSectionsContainer');
+      const filmsOrder = ['hp', 'jp', 'jm', 'sm'];
+
+      container.innerHTML = filmsOrder.map((filmId, index) => {
+        const film = ATLAS_DATA[filmId];
+        const pageNum = index + 3;
+        const activePinId = selectedRegionPins[filmId];
+
+        const locationsHtml = film.locations.map((loc) => {
+          const isSelected = loc.id === activePinId;
+          return `
+            <article
+              id="card-${loc.id}"
+              onclick="selectRegionPin('${filmId}', '${loc.id}')"
+              class="cursor-pointer rounded-2xl border overflow-hidden transition-all bg-white ${
+                isSelected ? 'ring-2 shadow-md' : 'border-slate-200 hover:border-slate-300 shadow-xs'
+              }"
+              style="${isSelected ? `border-color: ${film.accentColor}; --tw-ring-color: ${film.accentColor};` : ''}"
+            >
+              ${renderLocationArtwork(loc.artType, film.primaryColor, film.accentColor)}
+              <div class="p-4 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${film.accentBadgeClasses}">
+                    ${loc.note}
+                  </span>
+                  ${isSelected ? `<span class="text-xs font-bold" style="color: ${film.accentColor};">Выбрано</span>` : ''}
+                </div>
+                <h4 class="font-bold text-slate-900 text-sm sm:text-base">${loc.name}</h4>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${loc.caption}</p>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        const routesHtml = film.routes.map((route, rIdx) => `
+          <div class="p-4 rounded-2xl bg-white border border-slate-200/90 space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider" style="color: ${film.primaryColor};">
+              Маршрут ${rIdx + 1}
+            </div>
+            <div class="font-bold text-slate-900 text-sm sm:text-base">${route.name}</div>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${route.details}</p>
+          </div>
+        `).join('');
+
+        return `
+          <section id="section-${filmId}" class="page-section py-10 sm:py-14 px-4 sm:px-6 lg:px-8 ${index % 2 === 0 ? 'bg-slate-50' : 'bg-white'} border-b border-slate-200">
+            <div class="max-w-7xl mx-auto space-y-8">
+              <!-- Шапка раздела фильма -->
+              <div class="rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden" style="background: linear-gradient(125deg, ${film.primaryColor} 0%, #0f172a 100%);">
+                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                  <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-white">
+                        Раздел ${pageNum - 1} • Фильм (${film.year})
+                      </span>
+                      <span class="px-3 py-1 rounded-full text-xs font-semibold" style="background-color: ${film.accentColor}; color: #ffffff;">
+                        ${film.regionBadge}
+                      </span>
+                    </div>
+                    <h2 class="font-editorial text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
+                      ${film.title} <span class="text-white/75 text-2xl sm:text-3xl font-sans font-semibold">(${film.year})</span>
+                    </h2>
+                  </div>
+
+                  <!-- Обязательные кнопки возврата на главную карту и к выводам -->
+                  <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onclick="navigateTo('world-map')"
+                      class="px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5"
+                    >
+                      <span>← На главную карту</span>
+                    </button>
+                    <button
+                      type="button"
+                      onclick="navigateTo('conclusions')"
+                      class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-semibold transition"
+                    >
+                      К выводам →
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Блок 1: Карта мест съёмок региона + Географическая характеристика и о съёмках -->
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div class="lg:col-span-6 rounded-3xl bg-white border border-slate-200 p-5 shadow-xs space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 class="font-bold text-slate-900 text-base sm:text-lg">${film.regionMapTitle}</h3>
+                      <p class="text-xs text-slate-500">${film.regionMapSubtitle}</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700">Условные знаки</span>
+                  </div>
+
+                  <div class="aspect-[16/9] w-full rounded-2xl overflow-hidden border border-slate-200">
+                    ${film.regionMapSvg(activePinId)}
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 pt-1">
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-3 h-3 rounded-full" style="background-color: ${film.primaryColor};"></span>
+                      Основная локация региона
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-3 h-3 rounded-full" style="background-color: ${film.accentColor};"></span>
+                      Ключевая точка маршрута
+                    </span>
+                  </div>
+                </div>
+
+                <div class="lg:col-span-6 space-y-5">
+                  <div class="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs space-y-2.5">
+                    <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style="color: ${film.primaryColor};">
+                      <span>Географическая характеристика территории</span>
+                    </div>
+                    <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                      ${film.geography}
+                    </p>
+                  </div>
+
+                  <div class="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs space-y-2.5">
+                    <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style="color: ${film.accentColor};">
+                      <span>Краткая информация о съёмках</span>
+                    </div>
+                    <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                      ${film.filmingInfo}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Блок 2: Тематические иллюстрации / карточки реальных локаций -->
+              <div class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-editorial text-xl sm:text-2xl font-bold text-slate-900">
+                      Реальные локации съёмок и тематические иллюстрации
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-500">
+                      Подписи указывают географическую привязку и роль места в фильме
+                    </p>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${film.locations.length === 2 ? '2' : '3'} gap-5">
+                  ${locationsHtml}
+                </div>
+              </div>
+
+              <!-- Блок 3: Туристическая привлекательность + Тематические экскурсии и маршруты -->
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 rounded-3xl border p-6 shadow-xs space-y-3 ${film.softCardClasses}">
+                  <h3 class="font-bold text-slate-900 text-lg flex items-center gap-2">
+                    <span class="w-2.5 h-6 rounded-full" style="background-color: ${film.accentColor};"></span>
+                    Туристическая привлекательность
+                  </h3>
+                  <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                    ${film.attractiveness}
+                  </p>
+                </div>
+
+                <div class="lg:col-span-7 rounded-3xl bg-white border border-slate-200 p-6 shadow-xs space-y-4">
+                  <h3 class="font-bold text-slate-900 text-lg flex items-center gap-2">
+                    <span class="w-2.5 h-6 rounded-full" style="background-color: ${film.primaryColor};"></span>
+                    Тематические экскурсии и маршруты
+                  </h3>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    ${routesHtml}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Обновляет маркеры на главной карте мира в соответствии с выбранным фильтром и активной точкой.
+     */
+    function renderWorldMapMarkers() {
+      const layer = document.getElementById('worldMarkersLayer');
+      if (!layer) return;
+
+      const allPins = [];
+      Object.values(ATLAS_DATA).forEach((film) => {
+        film.locations.forEach((loc) => {
+          allPins.push({
+            ...loc,
+            filmId: film.id,
+            filmTitle: film.title,
+            filmYear: film.year,
+            primaryColor: film.primaryColor,
+            accentColor: film.accentColor
+          });
+        });
+      });
+
+      const visiblePins = currentWorldFilter === 'all'
+        ? allPins
+        : allPins.filter((p) => p.filmId === currentWorldFilter);
+
+      if (!visiblePins.some((p) => p.id === selectedWorldPinId) && visiblePins.length > 0) {
+        selectedWorldPinId = visiblePins[0].id;
+      }
+
+      layer.innerHTML = visiblePins.map((pin) => {
+        const isSelected = pin.id === selectedWorldPinId;
+        return `
+          <g class="map-marker" onclick="selectWorldPin('${pin.id}')" tabindex="0" role="button" aria-label="${pin.name}">
+            ${isSelected ? `<circle cx="${pin.worldX}" cy="${pin.worldY}" r="16" fill="${pin.accentColor}" class="marker-ring" />` : ''}
+            <circle
+              cx="${pin.worldX}"
+              cy="${pin.worldY}"
+              r="${isSelected ? 10 : 7.5}"
+              fill="${pin.primaryColor}"
+              stroke="#ffffff"
+              stroke-width="2.5"
+            />
+            <circle
+              cx="${pin.worldX}"
+              cy="${pin.worldY}"
+              r="3"
+              fill="${pin.accentColor}"
+            />
+          </g>
+        `;
+      }).join('');
+
+      renderWorldPinCard();
+    }
+
+    /**
+     * Отображает карточку с краткой подсказкой по выбранному маркеру на главной карте мира.
+     */
+    function renderWorldPinCard() {
+      const card = document.getElementById('worldPinCard');
+      if (!card) return;
+
+      let activePin = null;
+      let activeFilm = null;
+
+      for (const film of Object.values(ATLAS_DATA)) {
+        const found = film.locations.find((loc) => loc.id === selectedWorldPinId);
+        if (found) {
+          activePin = found;
+          activeFilm = film;
+          break;
+        }
+      }
+
+      if (!activePin || !activeFilm) {
+        card.innerHTML = `<p class="text-sm text-slate-600">Выберите маркер на карте, чтобы увидеть краткую справку о локации.</p>`;
+        return;
+      }
+
+      card.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${activeFilm.badgeClasses}">
+              ${activeFilm.title} (${activeFilm.year})
+            </span>
+            <span class="text-xs font-semibold text-slate-500">${activePin.note}</span>
+          </div>
+
+          <h3 class="font-bold text-slate-900 text-base sm:text-lg leading-snug">${activePin.name}</h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${activePin.caption}</p>
+
+          <div class="pt-1 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onclick="navigateTo('${activeFilm.id}')"
+              class="px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow-xs transition hover:opacity-95 flex items-center gap-1.5"
+              style="background-color: ${activeFilm.primaryColor};"
+            >
+              <span>Перейти в раздел фильма</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Обработчик выбора маркера на главной карте мира.
+     */
+    function selectWorldPin(pinId) {
+      selectedWorldPinId = pinId;
+      renderWorldMapMarkers();
+    }
+
+    /**
+     * Обработчик фильтрации маркеров на главной карте мира.
+     */
+    function setWorldFilter(filterKey) {
+      currentWorldFilter = filterKey;
+
+      document.querySelectorAll('.world-filter-btn').forEach((btn) => {
+        const isActive = btn.getAttribute('data-filter') === filterKey;
+        if (isActive) {
+          btn.classList.add('ring-2', 'ring-slate-900', 'font-bold');
+        } else {
+          btn.classList.remove('ring-2', 'ring-slate-900', 'font-bold');
+        }
+      });
+
+      renderWorldMapMarkers();
+    }
+
+    /**
+     * Обработчик выбора точки на региональной карте внутри раздела фильма.
+     */
+    function selectRegionPin(filmId, pinId) {
+      selectedRegionPins[filmId] = pinId;
+      renderFilmSections();
+    }
+
+    /**
+     * Обновляет активное состояние кнопок навигации в шапке.
+     */
+    function updateNavActiveState(targetId) {
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const navTarget = btn.getAttribute('data-nav');
+        if (navTarget === targetId) {
+          btn.className = btn.className
+            .replace(/\bbg-slate-100\b|\btext-slate-700\b|\bhover:bg-slate-100\b/g, '')
+            + ' bg-slate-900 text-white shadow-xs';
+        } else {
+          btn.className = btn.className
+            .replace(/\bbg-slate-900\b|\btext-white\b|\bshadow-xs\b/g, '')
+            + ' text-slate-700 hover:bg-slate-100';
+        }
+      });
+    }
+
+    /**
+     * Плавная навигация между разделами атласа с прокруткой к выбранному блоку.
+     */
+    function navigateTo(targetId) {
+      try {
+        currentSection = targetId;
+        updateNavActiveState(targetId);
+
+        // Если переходим к конкретному фильму, синхронизируем фильтр главной карты
+        if (['hp', 'jp', 'jm', 'sm'].includes(targetId)) {
+          const firstLoc = ATLAS_DATA[targetId].locations[0];
+          if (firstLoc) {
+            selectedWorldPinId = firstLoc.id;
+            renderWorldMapMarkers();
+          }
+        }
+
+        const sectionEl = document.getElementById(`section-${targetId}`);
+        if (sectionEl) {
+          const headerOffset = 74;
+          const elementPosition = sectionEl.getBoundingClientRect().top + window.pageYOffset;
+          const offsetPosition = Math.max(0, elementPosition - headerOffset);
+
+          window.scrollTo({
+            top: offsetPosition,
+            behavior: 'smooth'
+          });
+        }
+      } catch (err) {
+        console.error('Ошибка навигации по разделу:', err);
+      }
+    }
+
+    /**
+     * Переключение мобильного меню.
+     */
+    function toggleMobileMenu(forceState) {
+      const menu = document.getElementById('mobileMenu');
+      if (!menu) return;
+      if (typeof forceState === 'boolean') {
+        menu.classList.toggle('hidden', !forceState);
+      } else {
+        menu.classList.toggle('hidden');
+      }
+    }
+
+    // Инициализация атласа при загрузке страницы
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        renderFilmSections();
+        renderWorldMapMarkers();
+        updateNavActiveState('cover');
+      } catch (error) {
+        console.error('Ошибка инициализации интерактивного атласа:', error);
+      }
+    });
+  </script>
+</body>
+</html>
